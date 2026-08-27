@@ -8,6 +8,7 @@
 
 from AgenteIA.Agente import Agente
 from copy import deepcopy
+from collections import deque
 import time
 
 
@@ -17,7 +18,12 @@ class AgenteBuscador(Agente):
         self.__estado_inicial = None
         self.__estado_meta = None
         self.__funcion_sucesor = []
-        self.__tecnica = None
+        self.__tecnica = "anchura"
+        self.nodos_expandidos = 0
+        self.profundidad_maxima = 0
+        self.max_frontera = 0
+        self.tiempo_respuesta = 0
+        self.ultima_solucion = []
 
     def set_estado_inicial(self, e0):
         self.__estado_inicial = e0
@@ -44,35 +50,62 @@ class AgenteBuscador(Agente):
         hijos = []
         for fun in self.__funcion_sucesor:
             h = fun(e)
-            hijos.append(h)
+            if h is None:
+                continue
+            if isinstance(h, list):
+                for hijo in h:
+                    if hijo is not None:
+                        hijos.append(hijo)
+            else:
+                hijos.append(h)
         return hijos
 
     def mide_tiempo(funcion):
         def funcion_medida(*args, **kwards):
             inicio = time.time()
             c = funcion(*args, **kwards)
-            print("Tiempo de ejecucion: ", time.time()-inicio)
+            print("Tiempo de ejecucion: ", time.time() - inicio)
             return c
         return funcion_medida
 
     @mide_tiempo
     def programa(self):
-        frontera = [[self.__estado_inicial]]
-        visitados = []
+        if self.__estado_inicial is None or self.__estado_meta is None:
+            return []
+
+        inicio = time.perf_counter()
+        frontera = deque([[list(self.__estado_inicial)]])
+        visitados = {tuple(self.__estado_inicial)}
+        self.nodos_expandidos = 0
+        self.profundidad_maxima = 0
+        self.max_frontera = 1
+
         while frontera:
             if self.__tecnica == "profundidad":
                 camino = frontera.pop()
             else:
-                camino = frontera.pop(0)
+                camino = frontera.popleft()
+
             nodo = camino[-1]
-            visitados.append(nodo)
+            self.nodos_expandidos += 1
+            self.profundidad_maxima = max(self.profundidad_maxima, len(camino) - 1)
+
             if self.test_objetivo(nodo):
+                self.ultima_solucion = camino
                 self.set_acciones(camino)
-                break
-            else:
-                for hijo in self.generar_hijos(nodo):
-                    if hijo not in visitados:
-                        aux = deepcopy(camino)
-                        aux.append(hijo)
-                        frontera.append(aux)
-           
+                self.tiempo_respuesta = time.perf_counter() - inicio
+                return camino
+
+            for hijo in self.generar_hijos(nodo):
+                hijo_t = tuple(hijo)
+                if hijo_t in visitados:
+                    continue
+                visitados.add(hijo_t)
+                aux = deepcopy(camino)
+                aux.append(hijo)
+                frontera.append(aux)
+                self.max_frontera = max(self.max_frontera, len(frontera))
+
+        self.tiempo_respuesta = time.perf_counter() - inicio
+        return []
+

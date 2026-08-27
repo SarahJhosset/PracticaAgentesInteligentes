@@ -11,10 +11,26 @@ class Rio(Entorno):
         # incializar pygame
         pygame.init()
         self.habla = pyttsx4.init()
-        self.habla.setProperty('voice', "spanish")
+        try:
+            voces = self.habla.getProperty('voices')
+            voz_es = None
+            for voz in voces:
+                idiomas = getattr(voz, 'languages', [])
+                if any('spa' in str(lang).lower() for lang in idiomas):
+                    voz_es = voz
+                    break
+            if voz_es is not None:
+                self.habla.setProperty('voice', voz_es.id)
+        except Exception:
+            pass
         self.habla.setProperty('rate', 150)
+        self.estado_juego = [3, 3, 1]
 
     def get_percepciones(self, agente):
+        if hasattr(agente, 'set_estado_inicial'):
+            agente.set_estado_inicial(list(self.estado_juego))
+        if hasattr(agente, 'set_estado_meta'):
+            agente.set_estado_meta([0, 0, 0])
         agente.programa()
 
     def ejecutar(self, agente):
@@ -80,6 +96,7 @@ class Rio(Entorno):
         pafi, verdug, bt = 3, 3, 1  # Indica 3 verdugos, 3 pacificos en orilla izquierda
         # Representacion del estado
         estado = [pafi, verdug, bt]  # indica estado en orilla izquierda (numero de pacificos y verdugos)
+        self.estado_juego = list(estado)
 
         fin_juego = False
         fin_jugador, victoria_jugador = False, False
@@ -220,6 +237,7 @@ class Rio(Entorno):
                     pos_bote = 1
                     num_movida += 1
                     estado[0], estado[1], estado[2] = estado[0] - accion[0], estado[1] - accion[1], 0
+                    self.estado_juego = list(estado)
                     for i in range(6):
                         if personajes[i].pos == 2:
                             personajes[i].pos = 3
@@ -237,6 +255,7 @@ class Rio(Entorno):
                     pos_bote = 0
                     num_movida += 1
                     estado[0], estado[1], estado[2] = estado[0] + accion[0], estado[1] + accion[1], 1
+                    self.estado_juego = list(estado)
                     for i in range(6):
                         if personajes[i].pos == 3:
                             personajes[i].pos = 2
@@ -354,11 +373,14 @@ class Rio(Entorno):
             clock.tick(25)
             # ejecutamos las acciones del agente
             if con_agente:
-                for respuesta in agente.acciones:
-                    self.habla.say(respuesta)
-                    print(respuesta)
-                self.habla.runAndWait()
+                try:
+                    for respuesta in agente.acciones:
+                        self.habla.say(respuesta)
+                        print(respuesta)
+                    self.habla.runAndWait()
+                except Exception:
+                    for respuesta in agente.acciones:
+                        print(respuesta)
                 con_agente = False
 
         pygame.quit()
-        quit()
